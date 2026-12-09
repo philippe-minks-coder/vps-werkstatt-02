@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#13243a"><title>VPS Werkstatt 0.2</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--navy:#13243a;--blue:#2463a6;--line:#26384d;--paper:#fff;--bg:#e9eef4}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,Arial;background:var(--bg);color:#182638}
+header{background:var(--navy);color:white;padding:10px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header strong{font-size:18px}header small{opacity:.75}.toolbar{display:flex;gap:7px;flex-wrap:wrap;margin-left:auto}
+button,.filebtn{border:1px solid #b7c5d4;background:white;border-radius:8px;padding:8px 11px;font:inherit;cursor:pointer}
+button.primary{background:#2463a6;color:white;border-color:#2463a6}button.active{background:#d9eaff;border-color:#2463a6;color:#123}
+main{display:grid;grid-template-columns:190px minmax(320px,1fr) 220px;gap:10px;padding:10px;min-height:calc(100vh - 58px)}
+.panel{background:white;border:1px solid #d2dce6;border-radius:10px;padding:10px;overflow:auto}
+.panel h3{margin:2px 0 10px;font-size:14px;color:#30465d}
+.category{font-size:11px;text-transform:uppercase;color:#728196;margin:12px 0 5px}
+.symbol{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #dbe3eb;border-radius:7px;margin:5px 0;cursor:grab;background:#fbfdff;touch-action:pan-y}
+.symbol b{font-size:18px;width:30px;text-align:center;color:#173b60}.symbol span{font-size:12px}
+.workspace{display:flex;flex-direction:column;min-width:0;gap:8px}
+.subbar{background:white;border:1px solid #d2dce6;border-radius:9px;padding:8px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#boardWrap{background:white;border:1px solid #b9c8d7;border-radius:10px;overflow:auto;flex:1;min-height:570px;position:relative}
+#board{display:block;background-color:#fff;background-image:radial-gradient(#d8e0e8 .8px,transparent .8px);background-size:20px 20px;touch-action:none}
+#status{color:#516579;font-size:12px;margin-left:auto}
+.prop{display:grid;gap:5px;margin:9px 0}.prop label{font-size:12px;color:#617187}.prop input,.prop select{width:100%;padding:8px;border:1px solid #cbd5df;border-radius:7px}
+.note{font-size:12px;color:#64748b;line-height:1.45}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+@media(max-width:850px){main{grid-template-columns:155px minmax(300px,1fr)}.right{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#boardWrap{min-height:520px}}
+@media(max-width:580px){main{display:flex;flex-direction:column}.left{max-height:190px}.left .items{display:grid;grid-template-columns:repeat(2,1fr);gap:4px}.right{display:block}.panel{overflow:visible}#boardWrap{min-height:500px}}
+@media print{header,.left,.right,.subbar{display:none!important}main{display:block;padding:0}#boardWrap{border:0;overflow:visible}#board{width:100%;height:auto}}
+</style></head>
+<body>
+<header><div><strong>VPS Werkstatt</strong><br><small>Prototyp 0.2 · Stromlaufplan + Pneumatik</small></div>
+<div class="toolbar"><button id="newBtn">Neu</button><button id="saveBtn">Speichern</button><button id="loadBtn">Öffnen</button><input id="fileInput" type="file" accept=".json,application/json" hidden><button id="printBtn">Drucken / PDF</button></div></header>
+<main>
+<aside class="panel left"><h3>Bauteilbibliothek</h3><div class="items" id="library"></div><p class="note">Bauteil antippen und anschließend im Zeichenfeld platzieren. Alternativ per Maus ziehen.</p></aside>
+<section class="workspace">
+<div class="subbar"><button id="selectBtn" class="active">Auswahl</button><button id="wireBtn">Leitung ziehen</button><button id="rotateBtn">↻ 90° drehen</button><button id="deleteBtn">Löschen</button><button id="simBtn" class="primary">▶ Simulation</button><button id="stepBtn">Einzelschritt</button><button id="stopBtn">■ Stopp</button><span id="status">Auswahlmodus</span></div>
+<div id="boardWrap"><canvas id="board" width="1400" height="900"></canvas></div>
+<div class="legend"><span><i class="dot" style="background:#d22"></i>aktiv / Spannung</span><span><i class="dot" style="background:#26384d"></i>Leitung inaktiv</span><span>Raster: 20 px</span></div>
+</section>
+<aside class="panel right"><div><h3>Eigenschaften</h3><div id="properties" class="note">Bauteil auswählen, um Eigenschaften zu bearbeiten.</div></div><div><h3>Pneumatikbereich</h3><p class="note">Pneumatische Komponenten liegen bewusst in einem eigenen unteren Zeichenbereich. Die elektrische und pneumatische Seite werden über Betriebsmittelkennzeichen (z. B. Y1) logisch gekoppelt.</p></div><div><h3>Hinweise zum Prototyp</h3><p class="note">Die Simulation ist ein didaktischer Funktions-Prototyp, keine normgeprüfte CAD- oder Engineering-Software. Symbole und Kennzeichnungen müssen vor Unterrichtseinsatz mit den lizenzierten aktuellen Norm-/Verlagsunterlagen abgeglichen werden.</p></div></aside>
+</main>
+<script>
+const $=s=>document.querySelector(s), c=$('#board'),ctx=c.getContext('2d');
+const defs=[
+['Taster Schließer','S','—| |—','electric'],['Taster Öffner','S','—|/|—','electric'],['Relais-Spule','K','( K )','electric'],['Schließerkontakt','K','—| |—','electric'],['Öffnerkontakt','K','—|/|—','electric'],['Endschalter','B','—o/ o—','electric'],['Sensor','B','[ B ]','electric'],['Magnetspule','Y','( Y )','electric'],['Leuchte','H','( H )','electric'],['Sicherung','F','—[ F ]—','electric'],
+['3/2-Wegeventil','V','3/2','pneumatic'],['5/2-Wegeventil','V','5/2','pneumatic'],['Zylinder einfach','A','▣','pneumatic'],['Zylinder doppelt','A','▣ ⇄','pneumatic'],['Drossel-Rückschlag','Q','◁▷','pneumatic'],['Druckluftversorgung','P','P','pneumatic']
+];
+let parts=[],wires=[],selected=null,mode='select',running=false,step=0,wireStart=null,drag=null,simTimer=null;
+const snap=v=>Math.round(v/20)*20;
+function addPart(d,x=250+Math.random()*500,y=d[3]==='pneumatic'?680:150+Math.random()*350){let n=parts.filter(p=>p.prefix===d[1]).length+1;parts.push({id:crypto.randomUUID(),name:d[0],prefix:d[1],tag:d[1]+n,x:snap(x),y:snap(y),rot:0,kind:d[3],symbol:d[2],state:false});draw();select(parts.at(-1));}
+function library(){let el=$('#library'),last='';defs.forEach(d=>{if(d[3]!==last){last=d[3];let h=document.createElement('div');h.className='category';h.textContent=last==='electric'?'Elektrische Steuerung':'Pneumatik';el.append(h)}let b=document.createElement('div');b.className='symbol';b.innerHTML=`<b>${d[2]}</b><span>${d[0]}</span>`;b.onclick=()=>addPart(d);b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData('text/plain',JSON.stringify(d));el.append(b)})}
+function draw(){ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle='#26384d';ctx.font='bold 17px system-ui';ctx.fillText('ELEKTRISCHER STROMLAUFPLAN',30,35);ctx.fillText('PNEUMATIK',30,635);ctx.strokeStyle='#aab8c7';ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(20,620);ctx.lineTo(1380,620);ctx.stroke();ctx.setLineDash([]);
+wires.forEach(w=>{let a=parts.find(p=>p.id===w.a),b=parts.find(p=>p.id===w.b);if(!a||!b)return;ctx.strokeStyle=(running&&(a.state||b.state))?'#d22':'#26384d';ctx.lineWidth=running&&(a.state||b.state)?4:2;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo((a.x+b.x)/2,a.y);ctx.lineTo((a.x+b.x)/2,b.y);ctx.lineTo(b.x,b.y);ctx.stroke()});
+parts.forEach(p=>{ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot*Math.PI/180);ctx.strokeStyle=p.state&&running?'#d22':'#183b5b';ctx.fillStyle=p.state&&running?'#fff0f0':'white';ctx.lineWidth=2.5;ctx.fillRect(-42,-25,84,50);ctx.strokeRect(-42,-25,84,50);ctx.fillStyle='#14283e';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(p.symbol,0,5);ctx.restore();ctx.fillStyle='#1d3148';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(p.tag,p.x,p.y+43);if(selected===p.id){ctx.strokeStyle='#2384df';ctx.setLineDash([4,3]);ctx.strokeRect(p.x-49,p.y-32,98,82);ctx.setLineDash([])}})}
+function select(p){selected=p?.id||null;let el=$('#properties');if(!p){el.textContent='Bauteil auswählen, um Eigenschaften zu bearbeiten.';draw();return}el.innerHTML='';[['Bezeichnung','name'],['Betriebsmittelkennzeichen','tag']].forEach(([label,key])=>{let d=document.createElement('div');d.className='prop';let l=document.createElement('label');l.textContent=label;let i=document.createElement('input');i.value=p[key];i.onchange=()=>{p[key]=i.value;draw()};d.append(l,i);el.append(d)});let r=document.createElement('div');r.className='prop';r.innerHTML='<label>Drehung</label>';let s=document.createElement('select');[0,90,180,270].forEach(v=>{let o=document.createElement('option');o.value=v;o.textContent=v+'°';s.append(o)});s.value=p.rot;s.onchange=()=>{p.rot=+s.value;draw()};r.append(s);el.append(r);draw()}
+function pos(e){let r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
+function hit(pt){return [...parts].reverse().find(p=>Math.abs(p.x-pt.x)<48&&Math.abs(p.y-pt.y)<35)}
+c.addEventListener('pointerdown',e=>{let pt=pos(e),p=hit(pt);if(mode==='wire'){if(p){if(!wireStart)wireStart=p.id;else{if(wireStart!==p.id)wires.push({a:wireStart,b:p.id});wireStart=null;draw()}}return}if(p){select(p);drag={id:p.id,dx:pt.x-p.x,dy:pt.y};c.setPointerCapture(e.pointerId)}else{select(null)}});
+c.addEventListener('pointermove',e=>{if(!drag)return;let p=parts.find(x=>x.id===drag.id),pt=pos(e);p.x=snap(pt.x-drag.dx);p.y=snap(pt.y-drag.dy);draw()});
+c.addEventListener('pointerup',()=>drag=null);
+c.addEventListener('dragover',e=>e.preventDefault());c.addEventListener('drop',e=>{e.preventDefault();try{let d=JSON.parse(e.dataTransfer.getData('text/plain')),pt=pos(e);addPart(d,pt.x,pt.y)}catch{}});
+function setMode(m){mode=m;$('#selectBtn').classList.toggle('active',m==='select');$('#wireBtn').classList.toggle('active',m==='wire');$('#status').textContent=m==='wire'?(wireStart?'Zweites Bauteil wählen':'Erstes Bauteil wählen'):'Auswahlmodus'}
+$('#selectBtn').onclick=()=>setMode('select');$('#wireBtn').onclick=()=>setMode('wire');
+$('#rotateBtn').onclick=()=>{let p=parts.find(x=>x.id===selected);if(p){p.rot=(p.rot+90)%360;select(p)}};
+$('#deleteBtn').onclick=()=>{parts=parts.filter(p=>p.id!==selected);wires=wires.filter(w=>w.a!==selected&&w.b!==selected);select(null)};
+function simulate(){running=true;step++;let active=parts.find(p=>p.prefix==='S'&&p.name.includes('Schließer'));let coil=parts.find(p=>p.prefix==='K'&&p.name.includes('Spule'));let y=parts.find(p=>p.prefix==='Y');if(active)active.state=true;if(coil)coil.state=true;if(y)y.state=true;parts.filter(p=>p.prefix==='K'&&p.name.includes('kontakt')).forEach(p=>p.state=true);draw();$('#status').textContent='Simulation · Schritt '+step+' · Beispielzustand aktiv'}
+$('#simBtn').onclick=()=>{simulate();simTimer=setInterval(()=>{if(running)simulate()},1600)};$('#stepBtn').onclick=simulate;$('#stopBtn').onclick=()=>{running=false;clearInterval(simTimer);parts.forEach(p=>p.state=false);step=0;draw();$('#status').textContent='Simulation gestoppt'};
+function data(){return JSON.stringify({version:'0.2',parts,wires},null,2)}
+$('#saveBtn').onclick=()=>{let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data()],{type:'application/json'}));a.href=u;a.download='vps-schaltung.json';a.click();URL.revokeObjectURL(u)};
+$('#loadBtn').onclick=()=>$('#fileInput').click();$('#fileInput').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());parts=d.parts||[];wires=d.wires||[];select(null);draw()}catch{alert('Datei konnte nicht gelesen werden.')}};
+$('#newBtn').onclick=()=>{if(confirm('Neue Schaltung beginnen?')){parts=[];wires=[];select(null);draw()}};
+$('#printBtn').onclick=()=>window.print();
+library();draw();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>

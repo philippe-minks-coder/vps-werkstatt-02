@@ -1,0 +1,9 @@
+{
+  "name": "VPS Werkstatt",
+  "short_name": "VPS Werkstatt",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#e9eef4",
+  "theme_color": "#13243a",
+  "icons": []
+}
